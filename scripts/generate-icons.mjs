@@ -1,0 +1,6 @@
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+function crc32(buf){let c=0xffffffff;for(const b of buf){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0)}return(c^0xffffffff)>>>0}
+function chunk(type,data){const t=Buffer.from(type),out=Buffer.alloc(12+data.length);out.writeUInt32BE(data.length,0);t.copy(out,4);data.copy(out,8);out.writeUInt32BE(crc32(out.subarray(4,8+data.length)),8+data.length);return out}
+function png(size){const rgba=Buffer.alloc(size*size*4);const rect=(x0,y0,x1,y1,color)=>{for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=(y*size+x)*4;rgba.set(color,i)}};rect(0,0,size,size,[37,99,235,255]);rect(size*.25|0,size*.22|0,size*.75|0,size*.79|0,[255,255,255,255]);for(const y of [.36,.46,.56,.66])rect(size*.34|0,size*y|0,size*.67|0,size*(y+.025)|0,[37,99,235,255]);const raw=Buffer.alloc((size*4+1)*size);for(let y=0;y<size;y++)rgba.copy(raw,y*(size*4+1)+1,y*size*4,(y+1)*size*4);const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(size,0);ihdr.writeUInt32BE(size,4);ihdr.set([8,6,0,0,0],8);return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])}
+fs.mkdirSync('public/icons',{recursive:true});for(const n of [180,192,512])fs.writeFileSync('public/icons/icon-'+n+'.png',png(n));fs.writeFileSync('public/icons/icon-maskable.png',png(512));
